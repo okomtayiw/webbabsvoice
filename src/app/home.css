@@ -1,0 +1,98 @@
+.home {
+  --line: #282d2b;
+  background: #0a0d0c;
+  color: #f4f6f3;
+}
+.home header { border-bottom: 1px solid var(--line); }
+.home nav, .home main, .home footer { width: min(1180px, 89%); margin: auto; }
+.home nav, .home footer, .home a, .links, .ctas, .kicker, .steps article div, .home summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.home nav, .home footer, .steps article div, .home summary { justify-content: space-between; }
+.home nav { height: 82px; }
+.nav-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+@media (max-width: 440px) {
+  .home header nav { height: auto; }
+  .nav-actions { margin-left: auto; gap: 8px; }
+}
+.links, .ctas { gap: 32px; color: #c3cac6; font-size: 15px; font-weight: 500; }
+.home a:hover { color: #bcff78; }
+.home a:not(.brand) svg { width: 19px; }
+.outline-link { border: 1px solid #48534b; padding: 9px 16px; border-radius: 100px; font-size: 14px; }
+.hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; padding: 42px 0; }
+.kicker { letter-spacing: .18em; font-size: 12px; font-weight: 650; color: #bcff78; }
+.kicker i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px #baff70; }
+.home h1 { font-size: clamp(60px,7.55vw,105px); line-height: 1; letter-spacing: -.075em; font-weight: 650; margin: 26px 0; }
+.home em { font-style: normal; color: #bcff78; }
+.home p { color: #aeb7b2; line-height: 1.65; }
+.intro p { max-width: 455px; font-size: 18px; }
+.ctas { margin-top: 34px; }
+.start { background: #bcff78; color: #11160f; font-weight: 650; padding: 15px 23px; border-radius: 50px; }
+.home .start:hover { color: #10150e; background: #d1ffa3; }
+.preview {
+  position: relative;
+  background: radial-gradient(closest-side,#12221a 0%,#0d160f 35%,#1b311c80 65%,transparent);
+  display: grid;
+  place-items: center;
+}
+.preview > svg { width: 100%; animation: drift 60s linear infinite; }
+.preview.sounding > svg { filter: drop-shadow(0 0 5px #aaff5777); }
+@keyframes drift { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .preview > svg { animation: none; } }
+.preview button {
+  position: absolute;
+  border-radius: 50%;
+  background: #bcff78;
+  padding: clamp(12px,1.6vw,24px);
+  cursor: pointer;
+  color: #0a100c;
+  transition: scale .2s;
+}
+.preview button:hover { scale: 1.09; }
+.preview button svg { fill: currentColor; }
+.preview span { position: absolute; top: 60%; font-size: 12px; color: #d4dfd8; }
+.home h2 { font-size: clamp(30px,3vw,44px); font-weight: 600; letter-spacing: -.055em; }
+#cara, #faq, .home footer { border-top: 1px solid var(--line); padding: 44px 0 60px; }
+.home footer { flex-wrap: wrap; gap: 26px; padding: 34px 0 26px; }
+.footer-links, .home footer small { display: flex; align-items: center; }
+.footer-links { gap: 28px; color: #c3cac6; font-size: 14px; }
+.footer-links a { min-height: 44px; }
+.footer-links .outline-link { color: #bcff78; background: #bcff7809; }
+.footer-links .outline-link:hover { border-color: currentColor; }
+.home footer small {
+  width: 100%;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  color: #aeb7b2;
+  font-size: 13px;
+}
+.steps { margin-top: 28px; display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+.steps article { padding: 26px; border-radius: 18px; background: #121614; border: 1px solid var(--line); }
+.steps svg, .home summary svg { color: #bcff78; flex-shrink: 0; }
+.steps span { font: 14px monospace; color: #98a29b; }
+.steps h3 { font-size: 21px; font-weight: 600; letter-spacing: -.03em; margin: 24px 0 8px; }
+#faq { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; }
+.home details { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.home summary { cursor: pointer; font-weight: 550; }
+.home details[open] svg { transform: rotate(45deg); }
+.home details p { padding-top: 12px; }
+@media (max-width: 760px) {
+  .links { display: none; }
+  .home nav { height: 68px; }
+  .home .brand { font-size: 16px; }
+  .outline-link { padding: 7px 10px; font-size: 12px; gap: 4px !important; }
+  .hero, #faq, .steps { grid-template-columns: 1fr; }
+  .hero { padding-bottom: 20px; gap: 26px; }
+  .intro p { font-size: 16px; }
+  .ctas { gap: 18px; font-size: 14px; }
+  .start { padding: 12px 16px; }
+  .preview { width: min(100%,420px); margin: auto; }
+  .preview span { top: 61%; }
+  .home h1 { font-size: 14vw; }
+  .home footer, .home footer small { flex-direction: column; text-align: center; gap: 12px; }
+  .footer-links { flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 13px; }
+}
+.home { overflow-x: clip; }
