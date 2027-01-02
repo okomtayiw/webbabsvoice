@@ -1,4 +1,14 @@
-﻿const statuses: Record<string, string> = {
+const statuses: Record<string, string> = {
+  "Audio siap diputar.": "Audio ready to play.",
+  "Menyiapkan waveform…": "Preparing waveforms…",
+  "Beberapa track gagal dimuat.": "Some tracks failed to load.",
+  "Track tidak tersedia.": "Track unavailable.",
+  "Server gagal mengirim track.": "Server failed to send the track.",
+  "Waktu unduh habis.": "Download timed out.",
+  "Unduhan terputus. Periksa koneksi.": "Download interrupted. Check your connection.",
+  "Audio siap diputar, tetapi gagal disimpan.": "Audio ready, but local saving failed.",
+  "Audio lokal tidak tersedia.": "Local audio unavailable.",
+  "Audio dimuat dari perangkat ini.": "Audio loaded from this device.",
   "Pilih file, tempel tautan YouTube, atau impor stem.": "Choose a file, paste a YouTube link, or import stems.",
   "Audio tidak dapat diputar.": "Unable to play audio.",
   "Pilih titik B minimal 0,1 detik setelah A.": "Set B at least 0.1 seconds after A.",
@@ -39,6 +49,7 @@
 export function translateStatus(message: string, t: (id: string, en: string) => string) {
   const english = statuses[message] ?? message
     .replace(/^Mengunggah audio · /, "Uploading audio · ")
+    .replace(/^Mengunduh track /, "Downloading tracks ")
     .replace(/^Memuat /, "Loading ")
     .replace(/^Track tidak tersedia: /, "Track unavailable: ")
     .replace(/^Gagal memuat: (.*)\. Coba impor per track\.$/, "Failed to load: $1. Try importing each track separately.")

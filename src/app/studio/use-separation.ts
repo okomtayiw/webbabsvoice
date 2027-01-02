@@ -1,3 +1,4 @@
+import { download, percent, pool, type RemoteTrack, type Transfer } from "./downloads";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pendingJob, savePending, waitForPoll, type PendingJob } from "./background";
@@ -6,9 +7,10 @@ import { names, type Clip, type Mixer, type Stem } from "./mixer";
 import { clearJobs, readJob, recentJobs, rememberJob } from "./recent";
 
 type RemoteInput = { file: File } | { video: string } | PendingJob;
-type Input = RemoteInput | { localId: string };
+type Batch = { id: string; title: string; rows: Transfer[] };
+type Input = RemoteInput | { localId: string } | { retryTrack: Stem };
 type Status = { status: string; stage?: string };
-type Result = { tracks: { stem?: string; filename?: string; url: string }[] };
+type Result = { tracks: RemoteTrack[] };
 type Progress = { message: string; percent?: number; finished?: boolean };
 
 const stages: Record<string, string> = {
@@ -83,7 +85,7 @@ async function readRemote<T>(signal: AbortSignal, request: () => Promise<T>) {
     } catch (error) {
       signal.throwIfAborted();
       if (!axios.isAxiosError(error) || (error.response && error.response.status < 500)) throw error;
-      if (failures >= 3 && !document.hidden && navigator.onLine) throw error;
+      if (failures >= 2) throw error;
       await waitForPoll(signal, Math.min(30000, 3000 * (failures + 1)));
     }
   }
@@ -102,7 +104,9 @@ function describe(error: unknown) {
 export function useSeparation(mixer: Mixer) {
   const client = useQueryClient();
   const controller = useRef<AbortController | null>(null);
-  const [progress, report] = useState<Progress>({ message: "" });
+  const batch = useRef<Batch | null>(null);
+  const [rows, setRows] = useState<Transfer[]>([]);
+  const [progress, setProgress] = useState<Progress>({ message: "" });
   const [retry, setRetry] = useState<PendingJob>();
   const history = useQuery({ queryKey: ["history"], queryFn: recentJobs, networkMode: "always", retry: false });
   useEffect(() => () => {
@@ -115,19 +119,84 @@ export function useSeparation(mixer: Mixer) {
     networkMode: "always",
     gcTime: 0,
     mutationFn: async (input: Input) => {
-      if (controller.current || mixer.store.getState().busy) return;
+      if (!controller.current && mixer.store.getState().busy) return;
+      controller.current?.abort();
       const active = new AbortController();
       controller.current = active;
       const { signal } = active;
-      mixer.pause();
+      const report = (value: Progress) => {
+        if (!signal.aborted) setProgress(value);
+      };
+      if ("retryTrack" in input) mixer.pause();
+      else {
+        batch.current = null;
+        setRows([]);
+        savePending();
+        mixer.resetSong();
+      }
       mixer.store.setState({ busy: true });
       setRetry(undefined);
       let id = "";
       const title = "file" in input ? input.file.name : "name" in input ? input.name : "YouTube";
       try {
+        async function load(current: Batch, queue: Transfer[]) {
+          const { rows, id, title } = current;
+          const clips = new Map<Stem, Clip>();
+          function update() {
+            if (signal.aborted) return;
+            setRows(rows.map(row => ({ ...row })));
+            const loaded = rows.reduce((sum, row) => sum + row.loaded, 0);
+            const total = rows.reduce((sum, row) => sum + row.total, 0);
+            const done = rows.filter(row => row.file).length;
+            const value = percent(loaded, total);
+            report({ message: done === rows.length ? "Menyiapkan waveform…"
+              : "Mengunduh track (" + done + "/" + rows.length + ") — " + value + "%", percent: value });
+          }
+          await pool(queue, signal, async row => {
+            row.error = undefined;
+            try {
+              row.file ??= await download(row, id, signal, update);
+              signal.throwIfAborted();
+              update();
+              const data = await row.file.arrayBuffer();
+              signal.throwIfAborted();
+              const clip = await mixer.decode(data, row.file.name, row.file);
+              signal.throwIfAborted();
+              clips.set(row.name, clip);
+              row.ready = true;
+            } catch (error) {
+              if (signal.aborted) return;
+              row.error = row.file ? "Audio tidak dapat diputar." : describe(error);
+            }
+            update();
+          });
+          signal.throwIfAborted();
+          const complete = rows.every(row => row.ready);
+          const message = complete ? "Audio siap diputar." : "Beberapa track gagal dimuat.";
+          mixer.install(clips, message);
+          report({ message, finished: true, percent: complete ? 100 : undefined });
+          if (!complete) return;
+          const files = new Map<Stem, Blob>();
+          for (const row of rows) if (row.file) files.set(row.name, row.file);
+          batch.current = null;
+          setRows([]);
+          try {
+            await rememberJob({ id, name: title, date: Date.now(), files });
+            await client.invalidateQueries({ queryKey: ["history"] });
+          } catch {
+            report({ message: "Audio siap diputar, tetapi gagal disimpan.", finished: true });
+          }
+        }
+        if ("retryTrack" in input) {
+          const current = batch.current;
+          const failed = current?.rows.find(row => row.name === input.retryTrack && row.error);
+          if (current && failed) await load(current, [failed]);
+          return;
+        }
         if ("localId" in input) {
           report({ message: "Membaca audio…" });
           const saved = await readJob(input.localId);
+          signal.throwIfAborted();
           if (!saved) {
             await client.invalidateQueries({ queryKey: ["history"] });
             throw new Error("Audio lokal tidak tersedia.");
@@ -137,7 +206,7 @@ export function useSeparation(mixer: Mixer) {
             signal.throwIfAborted();
             const file = saved.files.get(name);
             if (!file) throw new Error("Audio lokal tidak tersedia.");
-            clips.set(name, await mixer.decode(await file.arrayBuffer(), name + ".wav", file));
+            clips.set(name, await mixer.decode(await file.arrayBuffer(), file instanceof File ? file.name : name + (file.type === "audio/mpeg" ? ".mp3" : ".wav"), file));
           }
           signal.throwIfAborted();
           mixer.install(clips, "Lima track siap diputar.");
@@ -153,8 +222,9 @@ export function useSeparation(mixer: Mixer) {
           signal.throwIfAborted();
           const state = await readRemote(signal, () => client.fetchQuery({
             queryKey: ["status", id], staleTime: 0, retry: false, networkMode: "always",
-            queryFn: async () => (await axios.get<Status>(endpoint, { signal })).data,
+            queryFn: async () => (await axios.get<Status>(endpoint, { signal, timeout: 30000 })).data,
           }));
+          signal.throwIfAborted();
           if (state.status === "COMPLETED") break;
           if (!["PROCESSING", "PENDING"].includes(state.status)) {
             id = "";
@@ -164,40 +234,31 @@ export function useSeparation(mixer: Mixer) {
           await waitForPoll(signal);
         }
 
+        report({ message: "Menyiapkan audio" });
         const result = await readRemote(signal, () => client.fetchQuery({
           queryKey: ["result", id], retry: false, networkMode: "always",
-          queryFn: async () => (await axios.get<Result>(endpoint + "/result", { signal })).data,
+          queryFn: async () => (await axios.get<Result>(endpoint + "/result", { signal, timeout: 30000 })).data,
         }));
-        // Keep large buffers out of the query cache. Commit all five together.
-        const clips = new Map<Stem, Clip>();
-        const files = new Map<Stem, Blob>();
-        for (const name of names) {
-          const item = result.tracks.find(t => t.stem === name || t.filename === name + ".wav");
-          if (!item?.url) throw new Error("Track tidak tersedia: " + name);
-          const path = new URL(item.url, location.origin).pathname;
-          if (!path.startsWith(endpoint + "/files/")) throw new Error("Alamat track tidak valid.");
-          report({ message: "Memuat " + name + "…", percent: 100 * clips.size / names.length });
-          const response = await readRemote(signal, () =>
-            axios.get<ArrayBuffer>(path, { signal, responseType: "arraybuffer" }));
-          signal.throwIfAborted();
-          // decodeAudioData detaches the input buffer, so preserve the original first.
-          const file = new Blob([response.data], { type: "audio/wav" });
-          files.set(name, file);
-          clips.set(name, await mixer.decode(response.data, name + ".wav", file));
-          signal.throwIfAborted();
-        }
-        mixer.install(clips, "Lima track siap diputar.");
-        try {
-          await rememberJob({ id, name: title, date: Date.now(), files });
-          await client.invalidateQueries({ queryKey: ["history"] });
-        } catch {
-          report({ message: "Audio siap diputar, tetapi gagal disimpan. Periksa ruang dan izin penyimpanan browser.", finished: true });
-          return;
-        }
-        report({ message: "Selesai · Unduh masing-masing track di bawah", percent: 100, finished: true });
+        signal.throwIfAborted();
+        const rows = names.map(name => {
+          const item = result.tracks.find(track => track.stem === name);
+          return { name, item, loaded: 0, total: item?.fileSize || 0 };
+        });
+        batch.current = { id, title, rows };
+        await load(batch.current, rows);
       } catch (error) {
         if (controller.current !== active) return;
-        report({ message: signal.aborted ? "Pemantauan dihentikan." : describe(error), finished: true });
+        setProgress({ message: signal.aborted ? "Pemantauan dihentikan." : describe(error), finished: true });
+        if (signal.aborted && batch.current) {
+          if ("retryTrack" in input) {
+            const row = batch.current.rows.find(row => row.name === input.retryTrack);
+            if (row) row.error = "Pemantauan dihentikan.";
+            setRows(batch.current.rows.map(row => ({ ...row })));
+          } else {
+            batch.current = null;
+            setRows([]);
+          }
+        }
         if (id) setRetry({ id, name: title });
       } finally {
         if (controller.current === active) {
@@ -218,7 +279,7 @@ export function useSeparation(mixer: Mixer) {
   }, [run]);
 
   return {
-    progress, retry, run, pending: job.isPending,
+    rows, progress, retry, run, pending: job.isPending,
     cancel: () => { savePending(); controller.current?.abort(); },
     jobs: history.data ?? [],
     historyError: history.isError,
@@ -226,7 +287,7 @@ export function useSeparation(mixer: Mixer) {
       try {
         await clearJobs();
         client.setQueryData(["history"], []);
-      } catch { report({ message: "Penyimpanan lokal diblokir.", finished: true }); }
+      } catch { setProgress({ message: "Penyimpanan lokal diblokir.", finished: true }); }
     },
   };
 }

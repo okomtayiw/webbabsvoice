@@ -1,4 +1,4 @@
-﻿import type { Stem } from "./mixer";
+import type { Stem } from "./mixer";
 
 type Job = { id: string; name: string; date: number };
 type SavedJob = Job & { files: Map<Stem, Blob> };
@@ -30,7 +30,7 @@ async function transaction<T>(mode: IDBTransactionMode, run: (store: IDBObjectSt
   }
 }
 
-// Read only index keys so listing history never loads the WAV files.
+// Read only index keys so listing history never loads audio files.
 export function recentJobs() {
   return transaction("readonly", store => {
     const jobs: Job[] = [];

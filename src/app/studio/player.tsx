@@ -36,7 +36,7 @@ function transportLabel(mark: string, label: string, seconds: number | null) {
 
 function Transport({ mixer }: { mixer: Mixer }) {
   const t = useLanguage();
-  const { playing, repeat, duration, position, busy, a, b } = useStore(mixer.store);
+  const { song, playing, repeat, duration, position, busy, a, b } = useStore(mixer.store);
   const disabled = !duration || busy;
   return <>
     <div className="transport">
@@ -59,7 +59,7 @@ function Transport({ mixer }: { mixer: Mixer }) {
       <button id="markB" disabled={disabled || a === null} className={b === null ? "" : "active"}
         onClick={mixer.markB}>{transportLabel(t("Tandai", "Mark"), "B", b)}</button>
       <button id="resetLoop" disabled={disabled || a === null} onClick={mixer.resetLoop}>{t("Hapus loop", "Clear loop")}</button>
-      <ExportButton mixer={mixer} />
+      <ExportButton key={song} mixer={mixer} />
     </div>
   </>;
 }

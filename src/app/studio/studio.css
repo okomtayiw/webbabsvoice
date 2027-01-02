@@ -236,3 +236,14 @@ fieldset .actions { margin-top: 14px; }
   .studio .practice { padding: 10px; }
   .studio #exportMix { margin-left: 0; }
 }
+
+.transfers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.transfers span { display: block; }
+.studio .transfers progress { width: 100%; margin: 4px 0; }
+.studio #results a span { overflow-wrap: anywhere; min-width: 0; }

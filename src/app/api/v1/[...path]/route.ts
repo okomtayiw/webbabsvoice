@@ -8,7 +8,7 @@ async function forward(request: NextRequest) {
   const post = request.method === "POST";
   const allowed = post
     ? /^\/api\/v1\/audio\/separate(-youtube)?$/
-    : /^\/api\/v1\/jobs\/[\w-]+(\/result|\/files\/[\w-]+(\.wav)?)?$/;
+    : /^\/api\/v1\/jobs\/[\w-]+(\/result|\/files\/[\w-]+(\.mp3)?)?$/;
   if (!allowed.test(path)) return new Response(null, { status: 404 });
   if (post && request.headers.get("sec-fetch-site") === "cross-site") {
     return new Response(null, { status: 403 });
@@ -28,13 +28,15 @@ async function forward(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(origin + path, options);
+    const upstream = await fetch(origin + path + request.nextUrl.search, options);
     if (!upstream.ok) return new Response(null, { status: upstream.status });
     const headers = { "Cache-Control": "no-store" };
     if (path.includes("/files/")) {
-      return new Response(upstream.body, {
-        headers: { ...headers, "Content-Type": "audio/wav" },
-      });
+      const audio = new Headers(headers);
+      audio.set("Content-Type", upstream.headers.get("content-type") || "audio/mpeg");
+      const length = upstream.headers.get("content-length");
+      if (length && !upstream.headers.has("content-encoding")) audio.set("Content-Length", length);
+      return new Response(upstream.body, { headers: audio });
     }
     // Keep server addresses out of job and track URLs.
     const json = JSON.parse((await upstream.text()).replaceAll(origin, ""));

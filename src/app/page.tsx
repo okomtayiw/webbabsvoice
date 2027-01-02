@@ -11,7 +11,7 @@ export default function Home() {
   const steps = [
     [FileAudio, t("Pilih sumber", "Choose a source"), t("Unggah file audio atau tempel tautan satu video YouTube.", "Upload an audio file or paste a link to a single YouTube video.")],
     [Layers3, t("Pisahkan instrumen", "Separate instruments"), t("AI membagi lagu menjadi vokal, drum, bass, gitar, dan instrumen lain.", "AI splits the song into vocals, drums, bass, guitar, and other instruments.")],
-    [SlidersHorizontal, t("Atur mix", "Adjust the mix"), t("Dengarkan tiap track, atur volume, atau simpan hasilnya dalam format WAV.", "Listen to each track, adjust the volume, or save your mix as a WAV file.")],
+    [SlidersHorizontal, t("Atur mix", "Adjust the mix"), t("Dengarkan tiap track, atur volume, atau unduh track MP3 320 kbps.", "Listen to each track, adjust the volume, or download 320 kbps MP3 tracks.")],
   ] as const;
   
   const questions = [

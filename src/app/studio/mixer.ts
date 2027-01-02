@@ -38,7 +38,7 @@ function peaks(buffer: AudioBuffer) {
 // One mixer per studio. React subscribes to snapshots, never to audio nodes.
 export function createMixer() {
   const store = createStore(() => ({
-    tracks: initialTracks(), duration: 0, position: 0, speed: 1, master: 0.75,
+    song: 0, tracks: initialTracks(), duration: 0, position: 0, speed: 1, master: 0.75,
     playing: false, repeat: false, busy: false, exporting: false,
     a: null as number | null, b: null as number | null,
     message: "Pilih file, tempel tautan YouTube, atau impor stem.",
@@ -221,7 +221,11 @@ export function createMixer() {
   }
 
   return {
-    store, decode, install, importFiles, pause, play, seek, markB, exportMix,
+    store, decode, install,
+    resetSong() {
+      pause();
+      set({ song: get().song + 1, tracks: initialTracks(), duration: 0, position: 0, a: null, b: null, message: "" });
+    }, importFiles, pause, play, seek, markB, exportMix,
     stop() { pause(); set({ position: 0 }); },
     toggleRepeat() {
       const repeat = !get().repeat;
